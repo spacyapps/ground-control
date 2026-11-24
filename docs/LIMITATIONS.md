@@ -520,6 +520,25 @@ Claude Code's own helper agents (suggested prompts, "welcome back" recaps),
 shown only with `showsInternalAgents` on, now draw an **H** for a dot and are
 counted as "helpers", apart from subagents.
 
+## Subagents that never say they finished — fixed 2026-11-24, measured on 2.1.331
+
+A Japan3D session finished, but its row stayed "working": three built-in
+`web-fetch` children sat on their last tool call. That agent fires neither
+`SubagentStart` nor `SubagentStop` (docs/HOOK-PAYLOADS.md), so nothing closed
+them. The parent's `Stop` now settles any child still working that its
+`background_tasks` does not list as running (docs/ARCHITECTURE.md, "How a
+child row ends").
+
+| Claim | Status |
+|---|---|
+| `web-fetch` fires no subagent hooks, foreground or background | measured headless (`claude -p`); the interactive Japan3D session agreed |
+| `general-purpose` still fires both | measured headless, same day |
+| A background child is listed by `agent_id` until it finishes | measured headless, `web-fetch` |
+| A foreground child has always finished by the parent's `Stop` | follows from it blocking the parent; not contradicted, not separately tested |
+| A foreground agent sent to the background mid-run (Ctrl+B) is listed | **unverified** — interactive only; if not, it reads done until its next tool call |
+| A teammate busy at the lead's `Stop` before its first `TeammateIdle` | **unverified** — would read done until its next tool call |
+| A child closes the moment it finishes | **no** — at the parent's next `Stop`; parent `PostToolUse(Agent)` would be instant, but needs a matcher change on every install |
+
 ## Terminal.app ghost windows — fixed 2026-11-18
 
 Terminal can list a window that has no id, no name and no tabs. Where they

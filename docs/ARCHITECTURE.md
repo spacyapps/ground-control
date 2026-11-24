@@ -96,6 +96,35 @@ line as `background_tasks`, copied from the last `Stop`
 subagent lifts its parent to "working"; a shell does not, because the session
 itself is free for input while one runs.
 
+**How a child row ends.** The lifecycle Claude Code is meant to follow, and
+the one `general-purpose` subagents do:
+
+```
+parent  PreToolUse(Agent)         launches it
+child   SubagentStart             -> child file created, working
+child   PreToolUse … (agent_id)   -> child row shows each tool call
+child   SubagentStop              -> done, with its last message
+parent  PostToolUse(Agent)        (not registered; see HOOK-PAYLOADS)
+parent  Stop                      -> parent done; children settled (below)
+```
+
+Not every subagent keeps it. The built-in `web-fetch` fires no `SubagentStart`
+or `SubagentStop` at all; its row is created by its first tool call and was
+never closed. So the parent's `Stop` settles children, without asking what
+type they are:
+
+```
+child still "working" on the parent's Stop:
+  listed running in background_tasks -> left alone (background; the parent waits on it)
+  not listed                         -> done       (foreground children block the parent)
+  has ever been idle                 -> left alone (a teammate; it outlives the lead's turn)
+```
+
+A background child is closed by a later `Stop` whose list no longer names it.
+A `Stop` with no list at all (older CLIs, other agents) moves nothing. A
+wrong guess corrects itself: a live child's next tool call writes "working"
+again. Measurements and gaps: `docs/HOOK-PAYLOADS.md`, `docs/LIMITATIONS.md`.
+
 One exception to "the app reads; it does not probe" the diagram above doesn't
 show: Grok's `spawn_subagent` fires no hook at all, so its children never reach
 `agents/`. `SessionAggregator` folds them in separately, by reading a small file

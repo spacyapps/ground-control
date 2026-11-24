@@ -733,6 +733,60 @@ def handle_subagent(payload, root, now, finished, message=None, resting=False):
     })
 
 
+def running_ids(payload):
+    """Every running background task's id, or None if the payload has no list.
+
+    The full list, unlike running_tasks(), which trims to what a row shows: a
+    child dropped by that trim would read as finished to settle_children().
+    """
+    tasks = get(payload, "background_tasks", "backgroundTasks")
+    if not isinstance(tasks, list):
+        return None
+    return {str(task.get("id") or "") for task in tasks
+            if isinstance(task, dict) and task.get("status") == "running"}
+
+
+def settle_children(root, session_id, running, now):
+    """On a parent's Stop, closes every child still marked working that is not
+    running in the background.
+
+    Some subagents never say they finished. The built-in `web-fetch` agent
+    fires neither SubagentStart nor SubagentStop (measured 2026-11-24 on
+    2.1.331, foreground and background); its tool calls still carry its
+    agent_id, so a row appears and then reads "working" forever.
+
+    The parent's Stop settles it without knowing the agent's type:
+      foreground child -> done      (it blocks the parent; a turn cannot end under it)
+      background child -> untouched (listed running in background_tasks, by agent_id)
+      finished bg child -> done     (gone from the list on a later Stop)
+      teammate          -> untouched (ever idle = on a team; it outlives the lead's turn)
+    A child that is plainly still alive gets its next tool call and goes back
+    to working, so a wrong guess here corrects itself.
+    """
+    folder = os.path.join(root, "agents")
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return
+    for name in names:
+        if not (name.startswith(session_id + "__") and name.endswith(".jsonl")):
+            continue
+        path = os.path.join(folder, name)
+        try:
+            with open(path) as handle:
+                records = [json.loads(line) for line in handle if line.strip()]
+        except (OSError, ValueError):
+            continue
+        if not records:
+            continue
+        last = records[-1]
+        if last.get("state") != "working" or last.get("agent_id") in running:
+            continue
+        if any(record.get("state") == "idle" for record in records):
+            continue
+        emit(path, dict(last, state="done", message="Finished", ts=now))
+
+
 def handle_session_end(session_id, root):
     """A CLI that says goodbye should not wait 24h to disappear.
 
@@ -977,6 +1031,14 @@ def main():
             "background_tasks": tasks if tasks is not None else previous.get("background_tasks") or [],
             "ts": now,
         })
+
+        # Claude only: background_tasks on Stop is measured there and nowhere
+        # else. No list (an older CLI) means nothing is known, so nothing moves.
+        if event == "stop" and source == "claude":
+            running = running_ids(payload)
+            if running is not None:
+                # Not `root`: by here that name holds Cursor's workspace root.
+                settle_children(os.path.dirname(path), session_id, running, now)
 
         # The old id will never fire again, so its row goes the way a CLI's own
         # SessionEnd would take it, subagents and all.

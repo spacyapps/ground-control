@@ -159,6 +159,44 @@ one spawned subagent running one `echo`.
  "tool_input":{"command":"echo probe-from-child","description":"Echo probe string"}}
 ```
 
+### Built-in `web-fetch` subagents fire no lifecycle hooks — measured 2026-11-24 on 2.1.331
+
+Found as a Japan3D row that said "working" after its turn had ended. Three
+sandboxed `claude -p` probes (haiku, `--settings` hooks on every event):
+
+| Probe | `SubagentStart` / `SubagentStop` | Parent `PostToolUse(Agent)` `tool_response` |
+|---|---|---|
+| `general-purpose`, foreground | both fire | `status: "completed"`, `agentId` |
+| `web-fetch`, foreground | **neither** | `status: "completed"`, `agentId` |
+| `web-fetch`, `run_in_background` | **neither** | `status: "async_launched"`, at launch |
+
+The child's own tool calls still carry `agent_id` and `agent_type: "web-fetch"`,
+so its row appears and updates; nothing ever closes it. The background run:
+
+```
+PreToolUse  Agent                    (parent launches it)
+PostToolUse Agent     async_launched (at launch: says nothing about finishing)
+PreToolUse  WebFetch  agent_id=a67d… (child row appears)
+Stop        background_tasks=[{"id":"a67d…","type":"subagent","status":"running","agent_type":"web-fetch"}]
+PostToolUse WebFetch  agent_id=a67d…
+UserPromptSubmit                     (parent woken by the result)
+Stop        background_tasks=[]      (child gone from the list = finished)
+```
+
+- **`background_tasks` names a running background child by its `agent_id`** —
+  the same id as its file under `agents/`.
+- **`SubagentHandback` is not the cause.** In the interactive Japan3D session
+  each `web-fetch` child ended on a `SubagentHandback` tool call (its report,
+  in `tool_input.message`); the headless probes never called it and still
+  fired no stop. Do not build on it: an internal tool, new, unexplained.
+- **Parent `PostToolUse(Agent)` names the finished foreground child**
+  (`tool_response.agentId`, `status: "completed"`), for every agent type
+  probed. Not used yet: `PostToolUse` is registered for the question tools
+  only, and widening the matcher needs every install re-run.
+
+`cc-notify` closes these children on the parent's `Stop` instead — see
+"How a child row ends" in `docs/ARCHITECTURE.md`.
+
 ---
 
 ## opencode — measured 2026-08-19 against 1.17.8
