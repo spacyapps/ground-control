@@ -63,6 +63,10 @@ terminal can:
 | `host_app` | walking up to the first ancestor running from `<app>.app/Contents/MacOS/` |
 | `host_id` | `__CFBundleIdentifier`, which macOS sets on an app and children inherit |
 
+A Claude Code background session (`CLAUDE_JOB_DIR` set) records none of the
+three: no tab reliably shows it, and none says which one does. See
+`docs/LIMITATIONS.md`, "Claude Code's background sessions".
+
 The script and the app are two halves of one contract, installed separately, so
 the app replaces an out-of-date `cc-notify` with its own copy at launch — only
 updating one that is already there, never installing or registering anything.

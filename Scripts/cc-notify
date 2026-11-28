@@ -519,6 +519,13 @@ def is_injected(prompt):
 #
 # The first left the old row on "working" for 24h. The second made a row that
 # only ever said "Session started". Neither pty belongs to a terminal tab.
+#
+# Nor does the tab it came from. After a park the tab runs Claude's agent view:
+#   ← at the prompt        -> the agents list, the parked session only highlighted
+#   /resume <other bg one> -> that other session; the parked one is in no tab
+# Seen live 2026-11-27 on 2.1.332 (/resume: the two rows' clicks were swapped);
+# the ← case read from its code. Which session a tab shows lives only in the
+# daemon's memory — no hook, no file — so a background row claims no tab.
 HANDOFF_WINDOW = 120    # seconds; continued-in is written a moment before the
                         # new session's first hook (0.4s, measured)
 
@@ -913,16 +920,16 @@ def main():
         previous = last_line(path) or {}
 
         # A background session's first hook: take over the row it continues —
-        # its tab and name now, its file once this line is written — or, with
-        # nothing to continue, wait for real work before making a row at all.
+        # its name now, its file once this line is written — or, with nothing
+        # to continue, wait for real work before making a row at all. Not its
+        # tab: see HANDOFF_WINDOW.
         background = is_background()
         continued_from = None
         if background and not previous:
             continued_from = predecessor(payload, session_id)
             if continued_from:
                 old = last_line(os.path.join(os.path.dirname(path), "%s.jsonl" % continued_from)) or {}
-                previous = {key: old[key] for key in ("name", "tty", "host_app", "host_id")
-                            if old.get(key)}
+                previous = {"name": old["name"]} if old.get("name") else {}
             elif event == "sessionstart":
                 return
 
@@ -996,11 +1003,11 @@ def main():
             message = asked
 
         # A background session's own ancestry leads to the daemon, never to a
-        # tab: its pty matches none and it has no host app. Only what it
-        # inherited from the tab it was handed off from is kept; with nothing
-        # inherited, the app ignores a click rather than open Finder.
+        # tab, and no tab reliably shows it (see HANDOFF_WINDOW). It records
+        # none — dropping one an older emitter latched, or one left from before
+        # `claude --bg --resume` — and the app ignores the click.
         def pick(fresh, latched):
-            return latched if background else (fresh or latched)
+            return None if background else (fresh or latched)
 
         tree = ProcessTree()
         tty = pick(resolve_tty(tree), previous.get("tty"))

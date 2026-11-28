@@ -471,7 +471,8 @@ kinds reached the panel, and both misbehaved:
 - **A session you background** hands its conversation to a new session id. The
   old transcript's last line becomes `{"type":"continued-in",
   "continuedInSessionId":<new>}`, the old id stops firing, and its row sat on
-  "working" for a day. The tab stays open as a viewer onto the new session.
+  "working" for a day. The tab does **not** keep showing it (corrected
+  2026-11-27, below).
 - **A session started in the background** (`claude --bg`, and ones the daemon
   starts for itself) sent SessionStart and sometimes nothing more — a row that
   only ever said "Session started".
@@ -484,17 +485,37 @@ reaches the hook — code written against it did nothing live.
 What `cc-notify` does now: a background session makes no row until it does real
 work; on its first hook it looks for a transcript written in the last two
 minutes whose `continued-in` names it, and if one is found it takes that row's
-tab and removes the old row. Without one, it records no tty or host — the
-daemon's are no use — and the app ignores a click instead of opening Finder.
-The row reads "Background → <name>". Prompts Claude writes on its own
-(`<agent-message`, `<task-notification`, `<cross-session-message`) show as
-"Working…" rather than the raw tag.
+name and removes the old row. A background row records no tty or host, ever,
+and the app ignores a click instead of opening Finder. The row reads
+"Background → <name>". Prompts Claude writes on its own (`<agent-message`,
+`<task-notification`, `<cross-session-message`) show as "Working…" rather than
+the raw tag.
+
+**Why no tab — 2026-11-27, 2.1.332.** The handoff used to give the new row the
+old row's tab, on the belief that the tab stays a viewer onto the parked
+session. It does not. A park moves the conversation to a new background job
+and then runs Claude's agent view in the same tab:
+
+- `/resume` into another background session -> the tab shows **that** session.
+  Seen live: Walter's tab parked an accidental session and opened his long-running
+  "beamandblade"; the parked row jumped to the tab, the real one could not.
+- ← at the prompt -> the tab shows the agents **list**, the parked one highlighted.
+- Quitting the agent view exits to the shell.
+
+Which session a tab shows is held only in the daemon's memory.
+`~/.claude/sessions/<pid>.json` carries `parkedJobId` ("my conversation moved
+to job P", not "I show P"); no file names the attached session, and attaching,
+switching or detaching fires no hook. `claude --bg --resume <id>` keeps its id,
+so it never hands off, and its row kept the foreground tab after the tab went
+back to the shell. Both are closed by the one rule.
 
 | Claim | Status |
 |---|---|
 | Spare skip, no-tab row, "Background" label, injected prompts | seen working on real `claude --bg` sessions |
-| Handoff from a backgrounded tab | **unverified live** — unit-tested against the measured `continued-in` line only |
-| The row survives being dismissed | **no** — dismissing a handed-off row loses the tab for good; the old row was the only record of it |
+| Handoff after `/resume` into another bg session | seen live 2026-11-27 (2.1.332): rows swapped before the fix |
+| ← shows the agents list, not the parked session | read from 2.1.332's code; **unverified live** |
+| No file or hook records which session a tab shows | read from 2.1.332's code and its files on disk; an `attachedJobId`-style field would change this |
+| A click on a Background row goes anywhere | **no** — by design; a `claude attach <id>` click was considered and not built |
 
 ## Background shells — shown since 2026-11-21, measured on 2.1.330
 

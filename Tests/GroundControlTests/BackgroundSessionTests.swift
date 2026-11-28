@@ -94,12 +94,36 @@ final class BackgroundSessionTests: XCTestCase {
 
     // MARK: - Handoff
 
-    func testTheBackgroundedSessionTakesOverTheOldTab() throws {
+    /// The name carries over; the tab does not. After a park the tab runs
+    /// Claude's agent view — the list after ←, another session after
+    /// /resume — so the parked session is in no tab (seen live 2026-11-27 on
+    /// 2.1.332: the two rows' clicks were swapped).
+    func testAHandedOffRowKeepsTheNameButNotTheTab() throws {
         try backgroundTheOldSession()
         try emit(payload(new, "SessionStart", #","source":"startup""#), background: true)
-        XCTAssertEqual(row(new)?["tty"] as? String, "/dev/ttys009")
-        XCTAssertEqual(row(new)?["host_id"] as? String, "com.apple.Terminal")
         XCTAssertEqual(row(new)?["name"] as? String, "seed")
+        XCTAssertTrue(row(new)?["tty"] is NSNull)
+        XCTAssertTrue(row(new)?["host_app"] is NSNull)
+        XCTAssertTrue(row(new)?["host_id"] is NSNull)
+    }
+
+    /// The live case: the old tab ran /resume into another background session.
+    /// The transcript tail copied from it, ids swapped for the fixture's.
+    func testAResumeIntoAnotherSessionStillHandsOver() throws {
+        try backgroundTheOldSession()
+        let transcript = """
+        {"type":"system","subtype":"local_command","content":"<command-name>/resume</command-name>"}
+        {"type":"system","subtype":"local_command",\
+        "content":"<local-command-stdout>Opening \\"x\\", running in the background (abcd1234)</local-command-stdout>"}
+        {"type":"continued-in","timestamp":"2026-11-28T01:28:21.885Z","sessionId":"\(old)",\
+        "continuedInSessionId":"\(new)"}
+        """
+        try (transcript + "\n").write(
+            to: project.appendingPathComponent("\(old).jsonl"), atomically: true, encoding: .utf8)
+        try emit(payload(new, "SessionStart"), background: true)
+        XCTAssertNil(row(old))
+        XCTAssertEqual(row(new)?["name"] as? String, "seed")
+        XCTAssertTrue(row(new)?["tty"] is NSNull)
     }
 
     func testTheOldRowAndItsSubagentsGo() throws {
@@ -110,13 +134,34 @@ final class BackgroundSessionTests: XCTestCase {
             atPath: rows.appendingPathComponent("agents/\(old)__a1.jsonl").path))
     }
 
-    /// The tab stays latched past the first line; the daemon's own pty, which
-    /// every later hook resolves to, matches no tab anyone can click to.
-    func testTheTabSurvivesLaterEvents() throws {
-        try backgroundTheOldSession()
-        try emit(payload(new, "SessionStart"), background: true)
+    /// A row an older emitter gave a tab drops it on its next hook.
+    func testABackgroundRowDropsATabItInherited() throws {
+        let line = """
+        {"schema":1,"source":"claude","session_id":"\(new)","name":"seed","background":true,\
+        "tty":"/dev/ttys009","host_app":"/System/Applications/Utilities/Terminal.app",\
+        "host_id":"com.apple.Terminal","event":"SessionStart","state":"idle","ts":1790479266}
+        """
+        try (line + "\n").write(
+            to: rows.appendingPathComponent("\(new).jsonl"), atomically: true, encoding: .utf8)
         try emit(payload(new, "PreToolUse", #","tool_name":"Bash""#), background: true)
-        XCTAssertEqual(row(new)?["tty"] as? String, "/dev/ttys009")
+        XCTAssertTrue(row(new)?["tty"] is NSNull)
+        XCTAssertTrue(row(new)?["host_app"] is NSNull)
+    }
+
+    /// `claude --bg --resume <id>` keeps the id, so there is no handoff: the
+    /// row's last line is the foreground one, and its tab went back to the shell.
+    func testResumingInTheBackgroundUnderTheSameIdDropsTheTab() throws {
+        try emit(payload(new, "UserPromptSubmit", #","prompt":"ls""#), background: false)
+        let line = """
+        {"schema":1,"source":"claude","session_id":"\(new)","name":"seed","background":false,\
+        "tty":"/dev/ttys009","host_app":"/System/Applications/Utilities/Terminal.app",\
+        "host_id":"com.apple.Terminal","event":"Stop","state":"done","ts":1790479266}
+        """
+        try (line + "\n").write(
+            to: rows.appendingPathComponent("\(new).jsonl"), atomically: true, encoding: .utf8)
+        try emit(payload(new, "UserPromptSubmit", #","prompt":"go on""#), background: true)
+        XCTAssertTrue(row(new)?["tty"] is NSNull)
+        XCTAssertEqual(row(new)?["name"] as? String, "seed")
     }
 
     /// A transcript that ended in `continued-in` long ago belongs to some

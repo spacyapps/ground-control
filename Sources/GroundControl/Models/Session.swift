@@ -37,8 +37,7 @@ struct Session: Identifiable, Equatable {
     /// terminal one, and it is already in every event.
     var hostName: String? {
         guard let path = hostApp, !path.isEmpty else {
-            // Claude Code's daemon, with no tab of its own to name. A handed-off
-            // session keeps the terminal it is still showing in instead.
+            // Claude Code's daemon, with no tab of its own to name.
             return isBackground ? "Background" : nil
         }
         let bundle = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
