@@ -31,6 +31,25 @@ final class ThemeIntegrityTests: XCTestCase {
         ThemeLocations.roots
     }
 
+    /// Failures Walter has looked at and accepted, per check. Each one still
+    /// runs: `XCTExpectFailure` is strict, so a theme that starts passing
+    /// fails the suite until its entry is removed, and a different check
+    /// failing on the same theme is reported as usual.
+    private static let accepted: [String: Set<String>] = [
+        "caps": [
+            "spacyAppsGopherGarden"     // caps 110 vs ornament 218px; paid, needs a re-measure (2026-11-15)
+        ],
+        "keying": [
+            "spacyAppsGopherHoliday"    // ~11.7% residue vs 8%; free theme, accepted as is (2026-11-28)
+        ]
+    ]
+
+    /// Runs `body`, expecting it to fail when `name` is accepted for `check`.
+    private func checking(_ check: String, _ name: String, _ body: () -> Void) {
+        guard Self.accepted[check]?.contains(name) == true else { return body() }
+        XCTExpectFailure("\(name): accepted \(check) failure; see ThemeIntegrityTests.accepted", failingBlock: body)
+    }
+
     private struct Shipped {
         let name: String
         let folder: URL
@@ -114,12 +133,14 @@ final class ThemeIntegrityTests: XCTestCase {
             guard let art = try frame(of: shape, at: 0) else { continue }
 
             let ornament = ornamentEnd(in: art)
-            XCTAssertGreaterThanOrEqual(
-                Int(caps.left),
-                ornament,
-                "\(name): caps are \(Int(caps.left)) but the ornament runs to \(ornament)px — "
-                    + "the remainder will tile down the edge"
-            )
+            checking("caps", name) {
+                XCTAssertGreaterThanOrEqual(
+                    Int(caps.left),
+                    ornament,
+                    "\(name): caps are \(Int(caps.left)) but the ornament runs to \(ornament)px — "
+                        + "the remainder will tile down the edge"
+                )
+            }
             // And not so far past it that the frame swallows the panel.
             //
             // The narrowest a nine-slice can be drawn is left + right: the two
@@ -219,11 +240,13 @@ final class ThemeIntegrityTests: XCTestCase {
             }
             guard edge > 200 else { continue }
             let share = Double(fringe) / Double(edge)
-            XCTAssertLessThan(
-                share,
-                0.08,
-                "\(name): \(fringe) of \(edge) soft-edge pixels are keying residue"
-            )
+            checking("keying", name) {
+                XCTAssertLessThan(
+                    share,
+                    0.08,
+                    "\(name): \(fringe) of \(edge) soft-edge pixels are keying residue"
+                )
+            }
         }
     }
 
