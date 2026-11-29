@@ -162,6 +162,44 @@ final class MotionPolicyTests: XCTestCase {
         XCTAssertFalse(policy.isPaused)
     }
 
+    // MARK: - Saying why (the title-bar note)
+
+    func testABusyPauseSaysSo() {
+        preferences.pausesWhenBusy = true
+        let policy = policy()
+        XCTAssertNil(policy.pauseReason)
+        run(policy, load: 0.95, times: 3)
+        XCTAssertEqual(policy.pauseReason, .busy)
+        XCTAssertEqual(TitleBarView.holdNote(for: policy), "cpu busy, holding still")
+    }
+
+    func testALowBatteryPauseSaysSo() {
+        preferences.pausesOnLowBattery = true
+        power = SystemLoad.Power(lowPowerMode: true, onBattery: true, percent: 10)
+        let policy = policy()
+        policy.sample()
+        XCTAssertEqual(policy.pauseReason, .lowBattery)
+        XCTAssertEqual(TitleBarView.holdNote(for: policy), "low battery, holding still")
+    }
+
+    /// An alarm keeps the panel moving, so the note would be untrue.
+    func testNoNoteWhileAnAlarmKeepsThingsMoving() {
+        preferences.pausesWhenBusy = true
+        let policy = policy()
+        run(policy, load: 0.95, times: 3)
+        policy.update(hasAlarm: true)
+        XCTAssertNil(TitleBarView.holdNote(for: policy))
+    }
+
+    func testTheNoteGoesWhenThePauseEnds() {
+        preferences.pausesWhenBusy = true
+        let policy = policy()
+        run(policy, load: 0.95, times: 3)
+        run(policy, load: 0.05, times: 10)
+        XCTAssertNil(policy.pauseReason)
+        XCTAssertNil(TitleBarView.holdNote(for: policy))
+    }
+
     // MARK: - The real readers
 
     func testCPUMeterReturnsAFractionOnceItHasSomethingToCompare() {

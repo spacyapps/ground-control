@@ -29,8 +29,17 @@ final class MotionPolicy {
     private var busyGate = BusyGate()
     private var timer: Timer?
 
+    /// Why the panel is holding still, if it is. Busy wins when both are true:
+    /// it is the one a person can do something about.
+    enum PauseReason: Equatable {
+        case busy
+        case lowBattery
+    }
+
+    private(set) var pauseReason: PauseReason?
+
     /// A reason to hold still is currently true.
-    private(set) var isPaused = false
+    var isPaused: Bool { pauseReason != nil }
     /// Some session is waiting on you.
     private(set) var hasAlarm = false
 
@@ -82,12 +91,12 @@ final class MotionPolicy {
             if let load = cpu() { busy = busyGate.feed(load) } else { busy = busyGate.isBusy }
         }
         let lowPower = preferences.pausesOnLowBattery && power().isLow
-        setPaused(busy || lowPower)
+        setReason(busy ? .busy : lowPower ? .lowBattery : nil)
     }
 
-    private func setPaused(_ paused: Bool) {
-        guard paused != isPaused else { return }
-        isPaused = paused
+    private func setReason(_ reason: PauseReason?) {
+        guard reason != pauseReason else { return }
+        pauseReason = reason
         // Announced even while an alarm keeps panel-wide motion on: an avatar
         // whose own row is calm reads `isPaused` and holds still regardless.
         announce()

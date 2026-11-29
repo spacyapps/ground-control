@@ -47,6 +47,17 @@ final class TitleBarView: NSView {
         addSubview(mark)
         addSubview(titleLabel)
         addSubview(visualizer)
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(motionPolicyChanged),
+            name: MotionPolicy.didChange,
+            object: nil
+        )
+    }
+
+    @objc private func motionPolicyChanged() {
+        refreshTitle()
     }
 
     @available(*, unavailable)
@@ -58,8 +69,7 @@ final class TitleBarView: NSView {
         self.theme = theme
         layer?.backgroundColor = theme.colors.titleBarBackground.cgColor
 
-        titleLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        titleLabel.textColor = theme.colors.titleBarText
+        refreshTitle()
 
         // A theme may supply its own mark; otherwise ours.
         if let custom = theme.backgrounds.brandMark, let image = NSImage(contentsOf: custom) {
@@ -90,6 +100,35 @@ final class TitleBarView: NSView {
         // not be waking the CPU to animate something nobody can see.
         guard preferences.showsAnalyser else { return }
         visualizer.update(sessions: sessions)
+    }
+
+    /// The quiet note after the title while the panel holds still, or nil.
+    /// Only when it is really still: an alarm keeps motion on, and then the
+    /// note would be untrue.
+    static func holdNote(for policy: MotionPolicy) -> String? {
+        guard !policy.allowsMotion, let reason = policy.pauseReason else { return nil }
+        switch reason {
+        case .busy: return "cpu busy, holding still"
+        case .lowBattery: return "low battery, holding still"
+        }
+    }
+
+    /// The title, plus the hold note in a smaller hand and the analyser's own
+    /// lettering colour — it says why the bars stopped, so it looks like them.
+    /// One label, so the note truncates before the name ever does. Drawn once
+    /// per change: a pause exists to save the CPU, and nothing here moves.
+    private func refreshTitle() {
+        let title = NSMutableAttributedString(string: "Ground Control", attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+            .foregroundColor: theme.colors.titleBarText
+        ])
+        if let note = Self.holdNote(for: .shared) {
+            title.append(NSAttributedString(string: "   ·  \(note)", attributes: [
+                .font: NSFont.systemFont(ofSize: 10, weight: .regular),
+                .foregroundColor: theme.matrix.text
+            ]))
+        }
+        titleLabel.attributedStringValue = title
     }
 
     override func layout() {
