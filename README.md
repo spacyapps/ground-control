@@ -201,6 +201,22 @@ Claude Code:
 If you already have an `env` block, add just that key to it. Details and the
 design are in [docs/CONTEXT-METER.md](docs/CONTEXT-METER.md).
 
+## Stay updated
+
+Ground Control never checks for updates itself, because the app makes no
+network connections at all. **Check for Updates ↗** in the menu and in
+Settings opens the latest release in your browser. Compare its version with
+the one shown in Settings.
+
+To hear about a new release when it comes out:
+
+- **On GitHub**: on this repository's page, choose **Watch ▾ → Custom →
+  Releases → Apply**. You'll get a notification with the release notes each
+  time a version is published.
+- **In a feed reader**: subscribe to
+  `https://github.com/spacyapps/ground-control/releases.atom`. No account
+  needed.
+
 ## Nothing showing up?
 
 - Open the **Hooks** submenu — the line under each agent says whether anything

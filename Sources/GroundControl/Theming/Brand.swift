@@ -51,6 +51,34 @@ enum Brand {
         string: "https://github.com/spacyapps/ground-control#optional-a-context-meter-claude-code"
     )
 
+    /// The newest release on GitHub, for "Check for Updates".
+    ///
+    /// The app never asks whether a newer version exists. That would mean
+    /// network code in the app, and the privacy page promises there is none.
+    /// So the button opens this page in the browser: the browser makes the
+    /// connection, and the person compares the version shown there with the
+    /// one in Settings.
+    static let latestRelease = URL(
+        string: "https://github.com/spacyapps/ground-control/releases/latest"
+    )
+
+    /// The README section on hearing about new releases without the app
+    /// checking: watching the repo's releases, or the Atom feed.
+    /// `StayUpdatedLinkTests` pins the fragment to a real heading.
+    static let stayUpdatedGuide = URL(
+        string: "https://github.com/spacyapps/ground-control#stay-updated"
+    )
+
+    static func openLatestRelease() {
+        guard let latestRelease else { return }
+        NSWorkspace.shared.open(latestRelease)
+    }
+
+    static func openStayUpdatedGuide() {
+        guard let stayUpdatedGuide else { return }
+        NSWorkspace.shared.open(stayUpdatedGuide)
+    }
+
     static func openWebsite() {
         guard let website else { return }
         NSWorkspace.shared.open(website)

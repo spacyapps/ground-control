@@ -36,7 +36,10 @@ EXPECTED_USAGE_DESCRIPTIONS=1
 # Named on the privacy page with the rest.
 # 12 since 2026-10-03: the Hooks menu's "Claude context meter: how to enable"
 # opens the README section on GitHub. Named on the privacy page with the rest.
-EXPECTED_REACH_OUT_CALLS=12
+# 14 since 2026-12-05: "Check for Updates ↗" opens the latest GitHub release and
+# "Stay Updated ↗" opens its README section. The app itself never checks, and
+# the privacy page says so.
+EXPECTED_REACH_OUT_CALLS=14
 
 fails=0
 

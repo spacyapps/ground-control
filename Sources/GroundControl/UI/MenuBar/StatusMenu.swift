@@ -56,6 +56,7 @@ final class StatusMenu: NSObject {
 
         menu.addItem(themeMenu(activeTheme: activeTheme))
         menu.addItem(item(title: "Settings…", action: #selector(openSettings), key: ","))
+        menu.addItem(checkForUpdates())
         menu.addItem(.separator())
 
         // The first thing a new user must do is run a script from inside an app
@@ -243,6 +244,18 @@ final class StatusMenu: NSObject {
         return entry
     }
 
+    /// Opens the latest release in the browser; the app itself never checks.
+    ///
+    /// Plain, unlike Get More Themes: this is housekeeping, not something to
+    /// draw the eye to. It ends in ↗ rather than "…" for the same reason that
+    /// item does: it asks nothing and hands you to a browser. The tooltip says
+    /// where it goes.
+    private func checkForUpdates() -> NSMenuItem {
+        let entry = item(title: "Check for Updates ↗", action: #selector(openLatestRelease))
+        entry.toolTip = Brand.latestRelease?.absoluteString
+        return entry
+    }
+
     /// The same violet Settings uses for its headings and its own Get More
     /// Themes button, so the two entry points read as one thing.
     private static let storeTint = NSColor(srgbRed: 0.725, green: 0.640, blue: 0.890, alpha: 1)
@@ -262,6 +275,7 @@ final class StatusMenu: NSObject {
     @objc private func toggleAllSpaces() { actions.toggleAllSpaces() }
     @objc private func openThemesFolder() { actions.openThemesFolder() }
     @objc private func openThemeStore() { Brand.openThemeStore() }
+    @objc private func openLatestRelease() { Brand.openLatestRelease() }
     @objc private func openSettings() { actions.openSettings() }
     @objc private func quit() { actions.quit() }
     @objc private func selectDefaultTheme() { actions.selectTheme(nil) }

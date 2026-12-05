@@ -29,8 +29,34 @@ extension SettingsView {
 
         column.addArrangedSubview(mark)
         column.addArrangedSubview(websiteLink())
-        column.addArrangedSubview(versionLabel())
+        column.addArrangedSubview(versionRow())
         return column
+    }
+
+    /// The version, then the two ways to hear about a newer one.
+    ///
+    /// They sit on one line beside the version because the version is what you
+    /// compare against the release page. A line of their own would also make
+    /// the fixed-height window taller.
+    func versionRow() -> NSView {
+        let updates = textLink("Check for Updates ↗", action: #selector(openLatestRelease), size: 10)
+        updates.toolTip = Brand.latestRelease?.absoluteString
+        let stay = textLink("Stay Updated ↗", action: #selector(openStayUpdatedGuide), size: 10)
+        stay.toolTip = Brand.stayUpdatedGuide?.absoluteString
+
+        let row = NSStackView(views: [versionLabel(), updates, stay])
+        row.orientation = .horizontal
+        row.alignment = .firstBaseline
+        row.spacing = 12
+        return row
+    }
+
+    @objc func openLatestRelease() {
+        Brand.openLatestRelease()
+    }
+
+    @objc func openStayUpdatedGuide() {
+        Brand.openStayUpdatedGuide()
     }
 
     /// Version and build number, under the wordmark. Selectable so it can be
@@ -44,15 +70,20 @@ extension SettingsView {
     }
 
     func websiteLink() -> NSButton {
-        let link = NSButton(title: "www.spacyapps.com", target: self, action: #selector(openWebsite))
+        textLink("www.spacyapps.com", action: #selector(openWebsite), size: 11)
+    }
+
+    /// An underlined, borderless button: a link in the page, not a control.
+    func textLink(_ title: String, action: Selector, size: CGFloat) -> NSButton {
+        let link = NSButton(title: title, target: self, action: action)
         link.isBordered = false
         link.contentTintColor = .linkColor
-        link.font = .systemFont(ofSize: 11)
+        link.font = .systemFont(ofSize: size)
         link.attributedTitle = NSAttributedString(
-            string: "www.spacyapps.com",
+            string: title,
             attributes: [
                 .foregroundColor: NSColor.linkColor,
-                .font: NSFont.systemFont(ofSize: 11),
+                .font: NSFont.systemFont(ofSize: size),
                 .underlineStyle: NSUnderlineStyle.single.rawValue
             ]
         )
